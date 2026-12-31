@@ -1,0 +1,17 @@
+{
+ "name": "Meeting cost",
+ "short_name": "Meeting cost",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f7f7f7",
+ "theme_color": "#f7f7f7",
+ "icons": [
+  {
+   "src": "./icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

@@ -1,0 +1,206 @@
+@font-face { font-family: "IBM Plex Mono"; src: url(./ibm-plex-mono.woff2) format("woff2"); font-weight: 500; font-display: block; }
+:root { color-scheme: light; --paper: #f7f7f7; --ink: #171717; --soft: #6b6b6b; --raised: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.03), 0 4px 10px -2px rgb(0 0 0 / 0.05); --floating: 0 0 0 1px rgb(0 0 0 / 0.05), 0 4px 12px rgb(0 0 0 / 0.04), 0 20px 48px -12px rgb(0 0 0 / 0.14); --boing: linear(0, 0.5 14%, 1.06 28%, 1.12 36%, 1.04 52%, 0.985 66%, 1); --out: cubic-bezier(0.23, 1, 0.32, 1); --in-out: cubic-bezier(0.77, 0, 0.175, 1); --sheet: cubic-bezier(0.32, 0.72, 0, 1); --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; font-synthesis: none; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--paper); }
+body { color: var(--ink); font: 400 16px/1.4 var(--sans); -webkit-font-smoothing: antialiased; }
+button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.key, .status, .home { display: none; }
+.app { position: relative; isolation: isolate; width: 100%; height: 100dvh; overflow: hidden; background: var(--paper); --u: 1vh; --above: calc(14px + env(safe-area-inset-top)); --below: calc(20px + env(safe-area-inset-bottom)); }
+#paint { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.page { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--above) 24px var(--below); }
+.top, .tray, .page > .go { flex: none; transition: opacity 220ms, filter 260ms; }
+
+.top { text-align: center; }
+.setup { display: flex; justify-content: center; gap: 8px; }
+.pill { position: relative; min-height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 12px 0 14px; border-radius: 17px; background: #fff; box-shadow: var(--raised); font-size: 14px; transition: scale 140ms var(--out); }
+.pill:active { scale: 0.97; }
+.pill::after { content: ""; width: 5px; height: 5px; margin-top: -3px; border: solid var(--soft); border-width: 0 1.25px 1.25px 0; rotate: 45deg; }
+.pill::before { content: ""; position: absolute; inset: -5px -3px; }
+.cost { display: flex; justify-content: center; height: calc(var(--u) * 8.2); margin-top: calc(var(--u) * 2.2); font: 500 100px/calc(var(--u) * 8.2) var(--mono); letter-spacing: -0.04em; white-space: nowrap; color: oklch(from var(--time, #3d8bff) 0.41 calc(c * 0.72) h); }
+[data-mode] .cost { color: inherit; }
+.sign { flex: none; align-self: flex-start; margin: 0.06em 0.17em 0 -0.77em; font-size: 0.46em; line-height: 1.5; letter-spacing: 0; font-style: normal; }      /* the same type as the number, hung from the top of it. It takes no room, so the figures alone sit in the middle */
+.figure { display: flex; }
+.reel { display: block; height: calc(var(--u) * 8.2); width: 0.6em; margin: 0 -0.02em; overflow: hidden; letter-spacing: 0; font-style: normal; text-align: center; mask: linear-gradient(transparent 0%, #000 11%, #000 90%, transparent 100%); transition: width 420ms cubic-bezier(0.3, 0.9, 0.3, 1), margin 420ms cubic-bezier(0.3, 0.9, 0.3, 1); }
+.reel.comma { width: 0.4em; margin: 0 -0.02em; mask: none; overflow: clip; overflow-clip-margin: 0.1em; }
+.reel[data-gone] { width: 0; margin: 0; }
+.reel span { display: block; transform: translateY(calc(var(--up, 0) * var(--u) * -8.2)); transition: transform 560ms cubic-bezier(0.22, 1.12, 0.36, 1) var(--wait, 0ms); }
+.reel b { display: flex; justify-content: center; height: calc(var(--u) * 8.2); font-weight: inherit; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr); height: 24px; margin-top: 4px; font-size: 16px; line-height: 1.5; color: rgb(0 0 0 / 0.68); font-variant-numeric: tabular-nums; }
+.line p { grid-area: 1 / 1; min-width: 0; white-space: nowrap; transition: opacity 200ms, filter 200ms; }
+.line:not([data-said]) .quip, .line[data-said] .year { opacity: 0; filter: blur(3px); }
+
+.stage { position: relative; flex: 1; min-height: 0; margin: calc(var(--u) * 1.5) 0; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; color: rgb(0 0 0 / 0.62); text-align: center; line-height: 1.4; gap: 6px; opacity: 0; transition: opacity 260ms; pointer-events: none; }
+.empty[data-on] { opacity: 1; }
+.empty b { color: var(--ink); font-weight: 600; }
+#people { position: absolute; left: 0; top: 0; }
+.person { position: absolute; left: 0; top: 0; display: grid; place-content: center; justify-items: center; border-radius: 50%; font-weight: 500; line-height: 1.2; text-align: center; cursor: grab; touch-action: none; transition: opacity 220ms; }
+.person small { display: block; font-size: 0.9em; font-weight: 400; font-variant-numeric: tabular-nums; }
+.person[data-held] { cursor: grabbing; }
+.person:is([data-held], [data-out]) { z-index: 3; }
+.person[data-plain] { background: var(--job); }
+/* The picture lies under the page. Whoever leaves the circle has to pass over the buttons, so out there they get a body of their own */
+.person::before, .person::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; opacity: 0; transition: opacity 90ms; pointer-events: none; }
+.person::before { inset: 2%; background: var(--job); filter: blur(5px); }
+.person::after { background: radial-gradient(circle at 40% 27%, color-mix(in oklab, var(--job) 52%, #fff), var(--job) 48%, color-mix(in oklab, var(--job) 82%, #000) 96%); mask: radial-gradient(circle closest-side, #000 74%, transparent); }
+.person[data-out]::before, .person[data-out]::after { opacity: 1; }
+.person[data-gone] { z-index: 3; pointer-events: none; transition: none; }
+
+.face { display: block; width: var(--face, 34px); overflow: visible; --line: oklch(from var(--job) calc(l * 0.46) calc(c * 0.8) h); fill: var(--line); pointer-events: none; }
+.face .glint { fill: #fff; }
+.face .wire { fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.face .thin { fill: none; stroke: var(--line); stroke-opacity: 0.5; stroke-width: 0.6; stroke-linecap: round; }
+.gasp { opacity: 0; }
+.person[data-held] .gasp { opacity: 1; }
+.person[data-held] :is(.mouth, .thin) { opacity: 0; }
+.look { transform: translate(var(--lx, 0), var(--ly, 0)); transition: transform 160ms var(--out); }
+.eyes { transform-origin: 20px 10px; animation: blink 6s var(--late) infinite; }
+@keyframes blink { 0%, 95.5%, 100% { transform: none; } 97.5% { transform: scaleY(0.08); } }
+.tag { display: block; margin-top: 0.15em; color: oklch(from var(--job) calc(l * 0.34) calc(c * 0.6) h); }
+.person[data-small] .tag { display: none; }
+/* The time. A white handle with ridges, like something you can get a grip on */
+.time { position: relative; flex: none; height: 48px; margin: 0 0 8px; touch-action: none; cursor: pointer; transition: opacity 220ms; }
+.track { position: absolute; left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; overflow: hidden; border-radius: 4px; background: rgb(0 0 0 / 0.07); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.05); }
+.track i { position: absolute; left: 0; top: 0; bottom: 0; right: 0; background: var(--time, #3d8bff); opacity: 0.75; transform: scaleX(0); transform-origin: 0 50%; }
+.hand { position: absolute; left: 0; top: 8px; width: 78px; height: 32px; margin-left: -39px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; border-radius: 10px; background: linear-gradient(#fff, #f6f6f6); box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgb(0 0 0 / 0.09), 0 1px 2px rgb(0 0 0 / 0.06), 0 5px 12px -2px rgb(0 0 0 / 0.12); cursor: grab; transition: scale 260ms var(--boing), box-shadow 200ms; }
+.hand[data-held] { cursor: grabbing; scale: 1.06; box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgb(0 0 0 / 0.09), 0 3px 6px rgb(0 0 0 / 0.06), 0 12px 22px -6px rgb(0 0 0 / 0.18); }
+.now { font-size: 12px; color: var(--soft); white-space: nowrap; transition: translate 420ms var(--boing) 90ms, scale 420ms var(--boing) 90ms, opacity 120ms 90ms; }
+.now b { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+/* Taken hold of, the two grips slide in and close up into one, taller, while the time lifts out into the tooltip. Let go and they spring back to the sides as the time drops in */
+.ridge { flex: none; width: 4px; height: 10px; background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.26) 0 1px, transparent 1px 3px); transition: translate 440ms var(--boing) 40ms, scale 440ms var(--boing) 40ms; }
+.hand[data-held] .ridge { translate: 28px 0; scale: 1 1.5; transition: translate 240ms var(--out), scale 420ms var(--boing) 110ms; }      /* they meet without passing through each other, then stretch */
+.hand[data-held] .ridge:last-child { translate: -28px 0; }
+.hand[data-held] .now { opacity: 0; translate: 0 -16px; scale: 0.7; transition: translate 180ms var(--out), scale 180ms var(--out), opacity 100ms; }
+.tip { position: absolute; left: 0; top: -60px; z-index: 4; display: flex; align-items: baseline; justify-content: center; gap: 4px; width: 112px; height: 54px; margin-left: -56px; border-radius: 18px; background: oklch(from var(--time, #3d8bff) 0.36 calc(c * 0.55) h / 0.62); backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.22); color: #fff; font: 600 28px/54px var(--sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; transform-origin: 50% 90px; scale: 0.3; transition: scale 220ms var(--in-out), opacity 90ms 110ms; }      /* it shrinks into the handle, so letting go drops the time back in */
+.tip b { font-weight: inherit; }
+.tip small { font-size: 15px; font-weight: 500; letter-spacing: 0; opacity: 0.8; }
+.tip[data-on] { opacity: 1; scale: 1; transition: scale 380ms var(--boing), opacity 90ms; }
+
+.range, .binword, [data-mode] .tray { color: #fff; }
+.page { user-select: none; -webkit-user-select: none; }
+.tray { display: flex; margin: 0 -24px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: 24px; }
+.tray::-webkit-scrollbar { display: none; }
+.tray button { position: relative; display: flex; flex-direction: column; align-items: center; flex: none; width: 84px; min-height: 92px; padding-top: 74px; font-size: 14px; line-height: 1.2; cursor: grab; touch-action: pan-x; }
+.tray .face { position: absolute; top: 21px; left: 50%; width: 34px; translate: -50% 0; z-index: 1; transition: scale 420ms var(--boing); }
+.tray button::before, .tray button::after { content: ""; position: absolute; left: 50%; top: 4px; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%; background: radial-gradient(circle at 40% 27%, color-mix(in oklab, var(--job) 52%, #fff), var(--job) 48%, color-mix(in oklab, var(--job) 82%, #000) 96%); transition: scale 420ms var(--boing); }
+.tray button::before { filter: blur(4px); top: 5px; width: 58px; height: 58px; margin-left: -29px; background: var(--job); }
+.tray button::after { mask: radial-gradient(circle closest-side, #000 72%, transparent), linear-gradient(#000 60%, rgb(0 0 0 / 0.55)); mask-composite: intersect; }
+.tray button:active :is(.face), .tray button:active::before, .tray button:active::after { scale: 0.94; transition-duration: 90ms; }
+.tray button:disabled { color: rgb(0 0 0 / 0.4); cursor: default; }
+.tray button:disabled :is(.face), .tray button:disabled::before, .tray button:disabled::after { opacity: 0.3; }
+
+.go { width: 100%; min-height: 52px; margin-top: calc(var(--u) * 2); border-radius: 26px; font-weight: 500; transition: scale 140ms var(--out), opacity 220ms; }
+.go:active { scale: 0.97; }
+.go { background: var(--ink); color: #fff; }
+.go:disabled { background: rgb(0 0 0 / 0.35); cursor: default; scale: 1; }
+
+/* One person in focus: everything else steps back */
+[data-mode] :is(.top, .tray, .time, .page > .go) { opacity: 0.22; }
+[data-mode] :is(.top, .line) { color: #fff; }
+[data-mode] .pill { color: var(--ink); }
+.screen[data-mode] .status { color: #fff; }
+[data-mode="bin"] :is(.tray, .page > .go) { opacity: 0; }
+[data-mode] .person:not([data-chosen]) { opacity: 0; }
+.person[data-chosen] { z-index: 8; }
+.app:has(.bin[data-hot]) .person[data-chosen] { opacity: 0; }
+.veil { position: absolute; inset: 0; z-index: 5; display: none; touch-action: none; }
+[data-mode="bin"] .veil { display: block; }
+.bin { position: absolute; left: 50%; bottom: calc(var(--below) + 40px); width: 76px; height: 76px; margin-left: -38px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--ink); z-index: 7; opacity: 0; scale: 0.9; pointer-events: none; transition: opacity 180ms, scale 280ms var(--out), background-color 160ms, color 160ms; }
+.bin[data-hot] { background: #e5484d; color: #fff; }
+.bin svg { width: 28px; height: 28px; overflow: visible; }
+.lid { transform-origin: 22px 8px; transition: transform 240ms var(--out); }
+.bin[data-hot] .lid { transform: translateY(-2px) rotate(22deg); }
+.binword { position: absolute; left: 0; right: 0; bottom: calc(var(--below) + 2px); z-index: 7; font-size: 14px; text-align: center; opacity: 0; transition: opacity 180ms; pointer-events: none; }
+[data-mode="bin"] .bin { opacity: 1; scale: 1; pointer-events: auto; }
+[data-mode="bin"] .bin[data-hot] { scale: 1.18; }
+[data-mode="bin"] .binword { opacity: 1; }
+
+/* What this job pays. The height you hold them at picks it */
+.range { position: absolute; left: 24px; right: 24px; top: 0; z-index: 6; opacity: 0; transition: opacity 200ms; pointer-events: none; }
+[data-mode="lift"] .range { opacity: 1; }
+[data-mode="lift"] .page > .time { opacity: 0; }
+[data-mode="lift"] .page > :is(.tray, .go) { opacity: 0.4; filter: blur(9px); }
+[data-mode="lift"] .page > .top { opacity: 0.22; filter: blur(10px); }      /* out of focus, so the list is the only thing to read */
+.range p { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; border-radius: 22px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); color: rgb(255 255 255 / 0.78); font-size: 17px; font-weight: 500; }
+.range h2 { position: absolute; left: 0; right: 0; text-align: center; font-size: 26px; line-height: 32px; letter-spacing: -0.02em; white-space: nowrap; }
+.range p b { font: 500 19px/1 var(--mono); letter-spacing: -0.03em; }
+.range p[data-on] { color: #fff; box-shadow: inset 0 0 0 2.5px #fff; }
+
+.menu { position: absolute; z-index: 10; padding: 6px; border-radius: 24px; opacity: 0; scale: 0.94; visibility: hidden; transition: opacity 120ms, scale 140ms var(--out), visibility 0s 140ms; }
+.menu[data-up] { opacity: 1; scale: 1; visibility: visible; transition: opacity 120ms, scale 220ms var(--out), visibility 0s; }
+.menu button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 16px 0 40px; border-radius: 18px; text-align: left; position: relative; }
+.menu button[aria-checked="true"]::before { content: ""; position: absolute; left: 18px; top: 50%; width: 6px; height: 11px; margin-top: -8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 42deg; }
+.menu button:focus-visible { background: rgb(0 0 0 / 0.05); outline: none; }
+.menu, .sheet { background: #fff; box-shadow: var(--floating); }
+.sheet { box-shadow: 0 120px 0 #fff, 0 0 40px rgb(0 0 0 / 0.10); }      /* white goes on below it, so pulling it up shows no gap */
+
+.scrim { position: absolute; inset: 0; z-index: 11; background: oklch(from var(--time, #3d8bff) 0.24 calc(c * 0.4) h / 0.42); opacity: 0; pointer-events: none; }
+.scrim[data-up] { pointer-events: auto; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; max-height: calc(100% - 70px); padding: 38px 24px max(12px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 44px 44px 0 0; visibility: hidden; touch-action: pan-y; }
+.sheet[data-shown] { visibility: visible; }
+.sheet[data-pulled] { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.grip { position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: 44px; cursor: grab; }
+.grip:active { cursor: grabbing; }
+.grip::before { content: ""; position: absolute; left: 50%; top: 10px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgb(0 0 0 / 0.16); }
+h2 { font: 600 22px/1.25 var(--sans); letter-spacing: -0.015em; text-align: center; text-wrap: balance; outline: none; }
+.sub { min-height: 22px; margin-top: 4px; color: var(--soft); font-size: 16px; line-height: 22px; text-align: center; }
+/* The note is the thing you attach, so it is an object: a card in the color of the time, with the people it is about sitting on its edge */
+.guests { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; height: 48px; margin: 18px 0 -15px; }
+.guest { position: relative; flex: none; width: 48px; height: 48px; margin: 0 -4px; border-radius: 50%; }
+.guest::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 40% 27%, color-mix(in oklab, var(--job) 52%, #fff), var(--job) 48%, color-mix(in oklab, var(--job) 86%, #000) 96%); mask: radial-gradient(circle closest-side, #000 80%, transparent); }
+.guest .face { position: absolute; left: 50%; top: 14px; width: 27px; translate: -50% 0; }
+.more { margin-left: 10px; color: var(--soft); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.note { display: grid; padding: 32px 24px 24px; border-radius: 32px; background: color-mix(in oklab, var(--time, #3d8bff) 11%, #fff); font-size: 18px; line-height: 1.45; text-align: center; font-variant-numeric: tabular-nums; }
+.note > div { grid-area: 1 / 1; align-self: center; opacity: 0; filter: blur(4px); visibility: hidden; transition: opacity 180ms, filter 180ms, visibility 0s 180ms; }      /* all three are there, one on top of the other, so the drawer never changes height */
+.note > [data-on] { opacity: 1; filter: none; visibility: visible; transition: opacity 180ms, filter 180ms, visibility 0s; }
+.note p { text-wrap: balance; }
+.note p + p { margin-top: 10px; }
+.tone { position: relative; display: flex; margin-top: 10px; padding: 3px; border: 0; border-radius: 25px; background: rgb(0 0 0 / 0.05); }
+.thumb { position: absolute; left: 0; top: 3px; height: 44px; border-radius: 22px; background: #fff; box-shadow: var(--raised); transition: translate 320ms var(--sheet), width 320ms var(--sheet); }
+.tone label { flex: 1 0 auto; position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 10px; border-radius: 22px; color: var(--soft); font-size: 14px; cursor: pointer; transition: color 160ms; user-select: none; -webkit-user-select: none; }
+.tone input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.tone label:has(:checked) { color: var(--ink); }
+.pair { display: flex; gap: 8px; margin-top: 24px; }
+.pair .go { flex: 1; margin: 0; }
+.go.light { background: rgb(0 0 0 / 0.05); color: var(--ink); }
+.quiet { display: block; width: 100%; min-height: 48px; margin-top: 4px; }
+.quiet:active { opacity: 0.5; }
+details { color: var(--soft); font-size: 14px; line-height: 1.5; }
+summary { min-height: 44px; line-height: 44px; text-align: center; cursor: pointer; list-style: none; margin-top: -6px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 9px; border: solid currentColor; border-width: 0 1.25px 1.25px 0; rotate: 45deg; transition: rotate 200ms var(--out), translate 200ms var(--out); }
+[open] > summary::after { rotate: 225deg; translate: 0 3px; }
+details p { padding: 4px 4px 8px; text-wrap: pretty; }
+button, summary, a, .hand { outline: none; }
+a { color: inherit; text-underline-offset: 0.2em; }
+[data-keys] :is(button, summary, a, .hand):focus-visible, [data-keys] .tone label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Opened from the home screen it has the whole phone to itself, up behind the clock */
+@media (display-mode: standalone) and (pointer: coarse) { html, body, .app { height: 100vh; } }
+
+/* On a computer the app is on an iPhone. On a phone, it already is */
+@media (hover: hover) and (pointer: fine), (min-width: 600px) {
+  html, body { background: #ececec; }
+  .iphone { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+  .iphone { box-shadow: inset 0 0 0 1px #000, inset 0 0 2px 1.5px rgb(255 255 255 / 0.16), 0 0 0 1px #1d1c1a, 0 8px 24px rgb(0 0 0 / 0.05), 0 30px 60px -20px rgb(0 0 0 / 0.10); }
+  .iphone > .app { background: var(--paper); --above: 78px; --below: 40px; }
+  .iphone .sheet { padding-bottom: 28px; }      /* room for the bar at the bottom */
+  .iphone .home { z-index: 13; }
+  .key, .status, .home { display: block; }
+  .iphone .home { color: var(--ink); transition: color 260ms; }
+  .app[data-mode] .home { color: #fff; }
+}
+/* A mouse can hover. A finger can't, and would leave it stuck */
+@media (hover: hover) and (pointer: fine) {
+  .menu button:hover { background: rgb(0 0 0 / 0.05); }
+  .pill, .go { transition: scale 140ms var(--out), opacity 220ms, background-color 150ms; }
+  .pill:hover { background: #fafafa; }
+  .go:not(:disabled):hover { background: #2b2b2b; }
+  .go.light:hover { background: rgb(0 0 0 / 0.08); }
+  .tone label:hover { color: var(--ink); }
+  .quiet:hover, summary:hover { color: var(--ink); }
+  .tray button:not(:disabled, :active):hover :is(.face), .tray button:not(:disabled, :active):hover::before, .tray button:not(:disabled, :active):hover::after { scale: 1.05; }
+}
+/* Less motion: things still fade and change color, but nothing travels */
+@media (prefers-reduced-motion: reduce) { .eyes { animation: none; } *, ::before, ::after { transition-property: opacity, color, background-color !important; transition-duration: 160ms !important; transition-delay: 0s !important; } .reel span { transition: transform 1ms !important; } .sheet { opacity: 0; } .sheet[data-up] { opacity: 1; } }

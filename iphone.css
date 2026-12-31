@@ -1,0 +1,22 @@
+/* An iPhone Pro, drawn at its real size in points: the screen is 402 by 874. Scale the whole of it with `zoom` or `scale`.
+   <div class="iphone"><i class="key action"></i><i class="key up"></i><i class="key down"></i><i class="key side"></i>
+     <div class="screen"> …your app, 62px free at the top and 34px at the bottom…
+       <div class="status"><b>9:41</b><span class="island"></span><span class="icons">…</span></div><i class="home"></i></div></div>
+   For white text over a dark app: class="screen on-dark". */
+.iphone { position: relative; box-sizing: content-box; width: 402px; height: 874px; padding: 9px; border: 3px solid #45433f; border-radius: 74px; background: #050505;
+  border-color: #6a6762 #4a4844 #3a3835 #56534e;      /* the metal, lit from the top left */
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 2px 1.5px rgb(255 255 255 / .16), 0 0 0 1px #1d1c1a, 0 2px 4px rgb(0 0 0 / .14), 0 18px 36px -10px rgb(40 34 24 / .26), 0 50px 90px -24px rgb(40 34 24 / .3); }
+.iphone > .screen { position: relative; width: 402px; height: 874px; overflow: hidden; border-radius: 62px; background: #fff; isolation: isolate; }
+.iphone > .key { position: absolute; z-index: -1; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #77746e, #33312e); }
+.iphone > .action { left: -7px; top: 158px; height: 33px; }
+.iphone > .up { left: -7px; top: 222px; height: 64px; }
+.iphone > .down { left: -7px; top: 302px; height: 64px; }
+.iphone > .side { right: -7px; top: 250px; height: 102px; background: linear-gradient(270deg, #77746e, #33312e); }
+.iphone .status { position: absolute; z-index: 20; inset: 0 0 auto; height: 62px; color: #000; pointer-events: none; }
+.iphone .on-dark .status, .iphone .on-dark > .home { color: #fff; }
+.iphone .status b { position: absolute; left: 0; width: 138px; top: 22px; text-align: center; font: 600 17px/22px -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; letter-spacing: -.02em; }
+.iphone .status .icons { position: absolute; right: 0; width: 138px; top: 26.5px; display: flex; justify-content: center; align-items: center; gap: 7px; height: 13px; }
+.iphone .status svg { display: block; height: 13px; fill: currentColor; }
+.iphone .island { position: absolute; left: 50%; top: 14px; width: 126px; height: 37px; margin-left: -63px; border-radius: 19px; background: #000; }
+.iphone .island::after { content: ""; position: absolute; right: 11px; top: 12px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #27304a 0 12%, #10131d 34%, #07080c 70%); }
+.iphone .home { position: absolute; z-index: 21; left: 50%; bottom: 8px; width: 139px; height: 5px; margin-left: -69.5px; border-radius: 3px; background: currentColor; color: #000; }
