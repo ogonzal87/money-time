@@ -34,7 +34,7 @@ BLS.gov cannot vouch for the data or analyses derived from these data after the 
 
 ## The first version
 
-This started in 2022 as a form built with Gatsby. It's still here, under the tag [`gatsby-2022`](https://github.com/ogonzal87/money-time/tree/gatsby-2022).
+This started in 2022 as a form built with Gatsby. It's still here, on the branch [`gatsby-2022`](https://github.com/ogonzal87/money-time/tree/gatsby-2022).
 
 ## License
 
