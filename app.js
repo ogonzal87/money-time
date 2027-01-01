@@ -284,7 +284,7 @@ function settleIn(here) {
     if (p.drop) continue; const sits = !p.quits && !p.held && !p.out && Math.hypot(p.x - cx, p.y - cy) < R - p.r * 0.5; if (sits !== !!p.sits) { p.sits = sits; bump(p, sits ? 1 : -0.7); if (sits && p.me) p.me.v.squash -= 0.02; }
     p.press ??= 0; p.vp = ((p.vp ?? 0) + ((sits ? 1 : 0) - p.press) * 0.022) * 0.87; p.press += p.vp;
   }
-  cushion.v = (cushion.v - cushion.wobble * 0.030) * 0.93; cushion.wobble += cushion.v; if (Math.abs(cushion.v) + Math.abs(cushion.wobble) < 0.0002) cushion.v = cushion.wobble = 0;
+  cushion.v = (clamp(cushion.v, -0.0095, 0.0095) - cushion.wobble * 0.030) * 0.93; cushion.wobble = clamp(cushion.wobble + cushion.v, -0.035, 0.035); if (Math.abs(cushion.v) + Math.abs(cushion.wobble) < 0.0002) cushion.v = cushion.wobble = 0;      // ten people landing at once wobble it no more than two do
   cushion.full += (Math.min(1, here.reduce((all, p) => all + p.r * p.r, 0) / (R * R * 0.48)) - cushion.full) * 0.04;
 }
 function burst(p) {      // what is left of someone in the trash
