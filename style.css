@@ -36,29 +36,12 @@ button { padding: 0; border: 0; background: none; color: inherit; font: inherit;
 .empty b { color: var(--ink); font-weight: 600; }
 #people { position: absolute; left: 0; top: 0; }
 .person { position: absolute; left: 0; top: 0; display: grid; place-content: center; justify-items: center; border-radius: 50%; font-weight: 500; line-height: 1.2; text-align: center; cursor: grab; touch-action: none; transition: opacity 220ms; }
-.person small { display: block; font-size: 0.9em; font-weight: 400; font-variant-numeric: tabular-nums; }
 .person[data-held] { cursor: grabbing; }
 .person:is([data-held], [data-out]) { z-index: 3; }
-.person[data-plain] { background: var(--job); }
-/* The picture lies under the page. Whoever leaves the circle has to pass over the buttons, so out there they get a body of their own */
-.person::before, .person::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; opacity: 0; transition: opacity 90ms; pointer-events: none; }
-.person::before { inset: 2%; background: var(--job); filter: blur(5px); }
-.person::after { background: radial-gradient(circle at 40% 27%, color-mix(in oklab, var(--job) 52%, #fff), var(--job) 48%, color-mix(in oklab, var(--job) 82%, #000) 96%); mask: radial-gradient(circle closest-side, #000 74%, transparent); }
-.person[data-out]::before, .person[data-out]::after { opacity: 1; }
+.toy { position: absolute; left: 50%; top: 50%; width: 162%; height: 162%; translate: -50% -50%; max-width: none; pointer-events: none; }      /* they reach past their own circle: points, antennas, a hop */
+:is(.person, .guest)[data-plain] { background: var(--job); }
 .person[data-gone] { z-index: 3; pointer-events: none; transition: none; }
 
-.face { display: block; width: var(--face, 34px); overflow: visible; --line: oklch(from var(--job) calc(l * 0.46) calc(c * 0.8) h); fill: var(--line); pointer-events: none; }
-.face .glint { fill: #fff; }
-.face .wire { fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.face .thin { fill: none; stroke: var(--line); stroke-opacity: 0.5; stroke-width: 0.6; stroke-linecap: round; }
-.gasp { opacity: 0; }
-.person[data-held] .gasp { opacity: 1; }
-.person[data-held] :is(.mouth, .thin) { opacity: 0; }
-.look { transform: translate(var(--lx, 0), var(--ly, 0)); transition: transform 160ms var(--out); }
-.eyes { transform-origin: 20px 10px; animation: blink 6s var(--late) infinite; }
-@keyframes blink { 0%, 95.5%, 100% { transform: none; } 97.5% { transform: scaleY(0.08); } }
-.tag { display: block; margin-top: 0.15em; color: oklch(from var(--job) calc(l * 0.34) calc(c * 0.6) h); }
-.person[data-small] .tag { display: none; }
 /* The time. A white handle with ridges, like something you can get a grip on */
 .time { position: relative; flex: none; height: 48px; margin: 0 0 8px; touch-action: none; cursor: pointer; transition: opacity 220ms; }
 .track { position: absolute; left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; overflow: hidden; border-radius: 4px; background: rgb(0 0 0 / 0.07); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.05); }
@@ -81,14 +64,11 @@ button { padding: 0; border: 0; background: none; color: inherit; font: inherit;
 .page { user-select: none; -webkit-user-select: none; }
 .tray { display: flex; margin: 0 -24px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: 24px; }
 .tray::-webkit-scrollbar { display: none; }
-.tray button { position: relative; display: flex; flex-direction: column; align-items: center; flex: none; width: 84px; min-height: 92px; padding-top: 74px; font-size: 14px; line-height: 1.2; cursor: grab; touch-action: pan-x; }
-.tray .face { position: absolute; top: 21px; left: 50%; width: 34px; translate: -50% 0; z-index: 1; transition: scale 420ms var(--boing); }
-.tray button::before, .tray button::after { content: ""; position: absolute; left: 50%; top: 4px; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%; background: radial-gradient(circle at 40% 27%, color-mix(in oklab, var(--job) 52%, #fff), var(--job) 48%, color-mix(in oklab, var(--job) 82%, #000) 96%); transition: scale 420ms var(--boing); }
-.tray button::before { filter: blur(4px); top: 5px; width: 58px; height: 58px; margin-left: -29px; background: var(--job); }
-.tray button::after { mask: radial-gradient(circle closest-side, #000 72%, transparent), linear-gradient(#000 60%, rgb(0 0 0 / 0.55)); mask-composite: intersect; }
-.tray button:active :is(.face), .tray button:active::before, .tray button:active::after { scale: 0.94; transition-duration: 90ms; }
+.tray button { position: relative; display: flex; flex-direction: column; align-items: center; flex: none; width: 84px; min-height: 94px; padding-top: 76px; font-size: 14px; line-height: 1.2; cursor: grab; touch-action: pan-x; }
+.tray button:active .toy { scale: 0.94; transition-duration: 90ms; }
 .tray button:disabled { color: rgb(0 0 0 / 0.4); cursor: default; }
-.tray button:disabled :is(.face), .tray button:disabled::before, .tray button:disabled::after { opacity: 0.3; }
+.tray button:disabled .toy { opacity: 0.3; }
+.tray .toy { top: 38px; width: 81px; height: 81px; transition: scale 420ms var(--boing); }
 
 .go { width: 100%; min-height: 52px; margin-top: calc(var(--u) * 2); border-radius: 26px; font-weight: 500; transition: scale 140ms var(--out), opacity 220ms; }
 .go:active { scale: 0.97; }
@@ -101,9 +81,9 @@ button { padding: 0; border: 0; background: none; color: inherit; font: inherit;
 [data-mode] .pill { color: var(--ink); }
 .screen[data-mode] .status { color: #fff; }
 [data-mode="bin"] :is(.tray, .page > .go) { opacity: 0; }
-[data-mode] .person:not([data-chosen]) { opacity: 0; }
+[data-mode="lift"] .person:not([data-chosen]) { opacity: 0; }
+[data-mode="bin"] .person:not([data-chosen]) { opacity: 0.16; }
 .person[data-chosen] { z-index: 8; }
-.app:has(.bin[data-hot]) .person[data-chosen] { opacity: 0; }
 .veil { position: absolute; inset: 0; z-index: 5; display: none; touch-action: none; }
 [data-mode="bin"] .veil { display: block; }
 .bin { position: absolute; left: 50%; bottom: calc(var(--below) + 40px); width: 76px; height: 76px; margin-left: -38px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--ink); z-index: 7; opacity: 0; scale: 0.9; pointer-events: none; transition: opacity 180ms, scale 280ms var(--out), background-color 160ms, color 160ms; }
@@ -147,9 +127,8 @@ h2 { font: 600 22px/1.25 var(--sans); letter-spacing: -0.015em; text-align: cent
 .sub { min-height: 22px; margin-top: 4px; color: var(--soft); font-size: 16px; line-height: 22px; text-align: center; }
 /* The note is the thing you attach, so it is an object: a card in the color of the time, with the people it is about sitting on its edge */
 .guests { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; height: 48px; margin: 18px 0 -15px; }
-.guest { position: relative; flex: none; width: 48px; height: 48px; margin: 0 -4px; border-radius: 50%; }
-.guest::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 40% 27%, color-mix(in oklab, var(--job) 52%, #fff), var(--job) 48%, color-mix(in oklab, var(--job) 86%, #000) 96%); mask: radial-gradient(circle closest-side, #000 80%, transparent); }
-.guest .face { position: absolute; left: 50%; top: 14px; width: 27px; translate: -50% 0; }
+.guest { position: relative; flex: none; width: 48px; height: 48px; margin: 0 -1px; border-radius: 50%; }
+.guest .toy { width: 65px; height: 65px; }
 .more { margin-left: 10px; color: var(--soft); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .note { display: grid; padding: 32px 24px 24px; border-radius: 32px; background: color-mix(in oklab, var(--time, #3d8bff) 11%, #fff); font-size: 18px; line-height: 1.45; text-align: center; font-variant-numeric: tabular-nums; }
 .note > div { grid-area: 1 / 1; align-self: center; opacity: 0; filter: blur(4px); visibility: hidden; transition: opacity 180ms, filter 180ms, visibility 0s 180ms; }      /* all three are there, one on top of the other, so the drawer never changes height */
@@ -200,7 +179,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
   .go.light:hover { background: rgb(0 0 0 / 0.08); }
   .tone label:hover { color: var(--ink); }
   .quiet:hover, summary:hover { color: var(--ink); }
-  .tray button:not(:disabled, :active):hover :is(.face), .tray button:not(:disabled, :active):hover::before, .tray button:not(:disabled, :active):hover::after { scale: 1.05; }
+  .tray button:not(:disabled, :active):hover .toy { scale: 1.05; }
 }
 /* Less motion: things still fade and change color, but nothing travels */
-@media (prefers-reduced-motion: reduce) { .eyes { animation: none; } *, ::before, ::after { transition-property: opacity, color, background-color !important; transition-duration: 160ms !important; transition-delay: 0s !important; } .reel span { transition: transform 1ms !important; } .sheet { opacity: 0; } .sheet[data-up] { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-property: opacity, color, background-color !important; transition-duration: 160ms !important; transition-delay: 0s !important; } .reel span { transition: transform 1ms !important; } .sheet { opacity: 0; } .sheet[data-up] { opacity: 1; } }

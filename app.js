@@ -1,6 +1,6 @@
 import { jobs, line, places, levels, USUAL, SOURCE } from './pay.js';
 import { painter, MOST, VIVID } from './paint.js';
-import { face } from './faces.js';
+import { toys } from './bots.js';
 
 const at = (id) => document.getElementById(id), make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 const HOURS = 2080, STEP = 5, LONGEST = 120, SEATS = MOST - 8;      // HOURS: a year of work, as BLS counts it. A few places in the picture are for people on their way out
@@ -21,18 +21,18 @@ const costOf = (list) => list.reduce((all, p) => all + rate(p), 0) * minutes / 6
 const paint = painter(at('paint'));
 // One line under the number: what a year costs. Anything the app has to say takes its place for a moment
 let hush = 0;
-const say = (text) => { const el = at('quip'); el.textContent = text; el.style.fontSize = ''; const room = el.parentNode.clientWidth; if (el.scrollWidth > room) el.style.fontSize = Math.floor(160 * room / el.scrollWidth) / 10 + 'px';      // always one line, on any phone
-  at('line').dataset.said = ''; clearTimeout(hush); hush = setTimeout(() => { delete at('line').dataset.said; }, 3200); };
+const quiet = (after) => { clearTimeout(hush); hush = setTimeout(() => { delete at('line').dataset.said; }, after); };
+const say = (text, stay) => { const el = at('quip'); el.textContent = text; el.style.fontSize = ''; const room = el.parentNode.clientWidth; if (el.scrollWidth > room) el.style.fontSize = Math.floor(160 * room / el.scrollWidth) / 10 + 'px';      // always one line, on any phone
+  at('line').dataset.said = ''; stay ? clearTimeout(hush) : quiet(3200); };      // stay: until something else is said
 
 // ---- people
 const paid = (p) => `${jobs[p.job].name}, ${levels[p.level]}: $${Math.round(known(p)[p.level] / 1000)}k a year`;
-const looks = (job) => `${face(job)}<span class="tag">${jobs[job].short}</span>`;
 const rgb = (hex) => hex.match(/\w\w/g).map((h) => parseInt(h, 16) / 255);
 const css = (c) => VIVID ? `color(display-p3 ${c.map((v) => v.toFixed(3)).join(' ')})` : `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;      // the page and the picture have to agree on a color
 function call(job, from) {
   if (seated().length >= SEATS) { say('Sixteen is the limit. Try a venue.'); return; }
   const p = { job, level: USUAL, x: from?.x ?? cx, y: from?.y ?? H + 60, vx: 0, vy: from ? 0 : -9, r: from?.r ?? 8, fade: 1, out: false, held: false, ink: rgb(jobs[job].ink) };
-  p.el = make('button', { type: 'button', className: 'person', innerHTML: looks(job) }); p.el.style.setProperty('--job', css(rgb(jobs[job].ink))); if (!paint) p.el.dataset.plain = '';
+  p.el = make('button', { type: 'button', className: 'person' }); p.el.style.setProperty('--job', css(rgb(jobs[job].ink))); p.me = actor(job, p.el); p.me.p = p;
   p.el.addEventListener('pointerdown', (e) => { if (!e.button) grab(p, e, p.el); });
   p.el.addEventListener('click', (e) => { if (!e.detail) raise(p); });      // from the keyboard. A finger's tap is handled where it lets go
   p.el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -41,7 +41,7 @@ function call(job, from) {
   return p;
 }
 const name = (p) => { p.el.ariaLabel = `${jobs[p.job].name}, ${levels[p.level]} pay, ${dollars(known(p)[p.level])} a year. Press to change the pay, Delete to remove them`; };
-function raise(p) { p.vr = (p.vr ?? 0) - 1.6; p.level = (p.level + 1) % levels.length; name(p); say(`${paid(p)}`); refresh(); wake(); }
+function raise(p) { hop(p.me); p.vr = (p.vr ?? 0) - 1.6; p.level = (p.level + 1) % levels.length; name(p); say(`${paid(p)}`); refresh(); wake(); }
 const away = (p) => { p.quits = true; p.el.dataset.gone = ''; p.el.tabIndex = -1; p.el.ariaHidden = 'true'; people.splice(people.indexOf(p), 1); leaving.push(p); while (leaving.length > 8) leaving.shift().el?.remove(); };      // out of the meeting, but they keep their face until they are out of sight
 function dismiss(p, into) {
   const saved = rate(p) * minutes / 60; p.out = true; p.held = false; p.into = into; away(p);
@@ -49,13 +49,52 @@ function dismiss(p, into) {
   say(`${dollars(saved)} saved. ` + pick(['They’ll thank you.', 'They had real work anyway.', 'They won’t miss a thing.', 'Send them the notes.']));
 }
 
+// ---- what they do. They look at whoever is being moved, and when nothing happens they glance around, blink, or hop for no reason
+const toy = toys(), cast = new Set(), OFF = { x: 0, y: 0 }; let alive = 0, lived = 0;
+function actor(job, el, r) {      // r: how large they are, for the ones who never change
+  const me = { job, ink: rgb(jobs[job].ink), r, px: 0, yaw: 0, pitch: 0, roll: 0, open: 1, wide: 1, squash: 0, rise: 0, v: { yaw: 0, pitch: 0, roll: 0, open: 0, wide: 0, squash: 0 }, up: 0, look: OFF, until: 0, shut: 0, fresh: true };
+  if (toy) { me.canvas = make('canvas', { className: 'toy' }); me.canvas.ariaHidden = 'true'; el.prepend(me.canvas); cast.add(me); rouse(); } else { el.dataset.plain = ''; el.style.setProperty('--job', css(me.ink)); }
+  return me;
+}
+const hop = (me, high = 1) => { if (calm.matches || me.rise > 0) return; me.up = 0.030 * high; me.v.squash += 0.03; me.fresh = true; rouse(); };
+const SPRING = { yaw: [0.020, 0.80], pitch: [0.020, 0.80], roll: [0.018, 0.86], open: [0.10, 0.55], wide: [0.04, 0.76], squash: [0.045, 0.86] };      // how hard each one pulls, and how much is left of its speed
+function live(now) {
+  const n = clamp(Math.round((now - lived) / 8.33), 1, 6), held = people.find((p) => p.held), todo = []; lived = now; let busy = false;
+  for (const me of cast) {
+    if (!me.canvas.isConnected) { cast.delete(me); continue; }
+    const { p } = me, want = { yaw: 0, pitch: 0, roll: 0, open: now < me.shut ? 0 : 1, wide: 1, squash: 0 }, r = p ? p.r : me.r; let look = now < me.until ? me.look : OFF;
+    if (p?.held) { want.wide = 1.16; want.roll = clamp(((me.was ?? p.x) - p.x) / n * 0.09, -0.5, 0.5); want.squash = clamp(Math.abs(p.y - (me.wasY ?? p.y)) / n * 0.03, 0, 0.14); }
+    else if (p && held) { const dx = held.x - p.x, dy = held.y - p.y, far = Math.hypot(dx, dy) || 1; look = { x: dx / far, y: dy / far }; }
+    if (p) { me.was = p.x; me.wasY = p.y; }
+    want.yaw = -look.x * 0.62; want.pitch = look.y * 0.46;
+    let moving = me.fresh;
+    if (calm.matches) for (const k in SPRING) { if (k === 'roll' || k === 'squash') want[k] = 0; if (Math.abs(me[k] - want[k]) > 0.01) moving = true; me[k] = want[k]; me.v[k] = 0; }
+    else for (let i = 0; i < n; i++) {
+      for (const k in SPRING) { const [pull, left] = SPRING[k]; me.v[k] = (me.v[k] + (want[k] - me[k]) * pull) * left; me[k] += me.v[k]; if (Math.abs(me.v[k]) > 0.0004 || Math.abs(want[k] - me[k]) > 0.004) moving = true; }
+      if (me.up || me.rise > 0) { me.rise += me.up; me.up -= 0.0021; moving = true; if (me.rise <= 0) { me.rise = 0; me.v.squash -= 0.022; me.up = 0; } }
+    }
+    me.squash = clamp(me.squash, -0.3, 0.3); me.fresh = false;
+    const px = Math.min(448, Math.ceil(r * 3.24 * Math.min(2, devicePixelRatio || 1) / 32) * 32); if (px !== me.px) { me.px = px; moving = true; }
+    if (moving) todo.push(me); busy ||= moving || now < me.until || now < me.shut;
+  }
+  toy.draw(todo); alive = busy || held ? requestAnimationFrame(live) : 0;
+}
+function rouse() { if (alive || !toy) return; lived = performance.now(); alive = requestAnimationFrame(live); }
+toy?.restored(() => { for (const me of cast) me.fresh = true; rouse(); });
+(function idle() {      // one at a time, so it stays quiet
+  setTimeout(idle, 500 + Math.random() * 1100); if (calm.matches || document.hidden || !cast.size) return;
+  const all = [...cast], seats = all.filter((me) => me.p), me = pick(seats.length && Math.random() < 0.6 ? seats : all), now = performance.now(), luck = Math.random();
+  if (luck < 0.35) me.shut = now + 90; else if (luck < 0.45 && !me.p?.held) hop(me, 0.8); else { const a = Math.random() * 7; me.look = { x: Math.cos(a), y: Math.sin(a) * 0.6 }; me.until = now + 700 + Math.random() * 900; }
+  rouse();
+})();
+
 // One person in focus while the rest steps back. `bin`: hold someone, and the trash comes up. `lift`: bring someone in, and you see what they earn
 const ROWS = 3, SPACE = 8, TITLE = 52, tall = () => clamp((R * 2 + 28 - SPACE * 2 - TITLE) / ROWS, 60, 80), first = () => cy - (tall() * ROWS + SPACE * 2 - TITLE) / 2;      // the list of pay: how tall a row is, and where the first one starts, under the title
 const row = (y) => clamp(Math.floor((y - first() + SPACE / 2) / (tall() + SPACE)), 0, ROWS - 1), below = (y) => y > first() + tall() * ROWS + SPACE * 2 + 6;      // the row at this height, and whether that is under the list
 const lit = { on: 0 };      // how much the list is there. The circle goes flat while it is
-let focus = null, dim = 0, dimTo = 0, hot = false, shown1 = null;
+let focus = null, dim = 0, dimTo = 0, hot = false;
 function enter(mode, p) {
-  if (focus) delete focus.p.el.dataset.chosen; focus = { mode, p }; shown1 = p; dimTo = 1; app.dataset.mode = mode; p.el.dataset.chosen = '';
+  if (focus) delete focus.p.el.dataset.chosen; focus = { mode, p }; dimTo = 1; app.dataset.mode = mode; p.el.dataset.chosen = '';
   if (mode === 'bin') { at('binword').textContent = `Remove the ${jobs[p.job].name.toLowerCase()}`; at('bin').tabIndex = 0; }
   if (mode === 'lift') {
     const title = make('h2', { textContent: `${jobs[p.job].name} pay` }); title.style.top = first() - TITLE + 'px';
@@ -64,7 +103,7 @@ function enter(mode, p) {
   }
   wake();
 }
-function leave() { if (!focus) return; const { p } = focus; focus = null; dimTo = 0; heat(false); delete app.dataset.mode; delete p.el.dataset.chosen; p.el.querySelector('.tag').textContent = jobs[p.job].short; at('bin').tabIndex = -1; wake(); }
+function leave() { if (!focus) return; const { p } = focus; focus = null; dimTo = 0; heat(false); delete app.dataset.mode; delete p.el.dataset.chosen; at('bin').tabIndex = -1; wake(); }
 const mark = (p) => { for (const el of at('range').querySelectorAll('p')) el.toggleAttribute('data-on', !p.out && +el.dataset.level === p.level); };
 const heat = (on) => { if (hot === on) return; hot = on; at('bin').toggleAttribute('data-hot', on); if (on) navigator.vibrate?.(8); wake(); };
 function bin(p) { const to = spot(at('bin')); dismiss(p, { x: to.x, y: to.y }); setTimeout(leave, calm.matches ? 0 : 240); }
@@ -84,7 +123,7 @@ function grab(p, e, target, fresh) {
   const move = (m) => {
     if (m.pointerId !== e.pointerId) return; const to = local(m), was = { x: p.x, y: p.y };
     if (!moved && Math.hypot(to.x - from.x, to.y - from.y) < (e.pointerType === 'touch' ? 10 : 5)) return;
-    if (!moved) { moved = true; clearTimeout(wait); if (focus?.mode !== 'bin') off.x = p.x - to.x, off.y = p.y - to.y; else p.want = null; }
+    if (!moved) { moved = true; clearTimeout(wait); if (focus?.mode !== 'bin') { off.x = p.x - to.x; off.y = p.y - to.y; say(paid(p), true); } else p.want = null; }      // who is this? It says so for as long as you hold them
     p.x = to.x + off.x; p.y = to.y + off.y;
     trail.push({ t: m.timeStamp, x: p.x, y: p.y }); trail = trail.filter((s) => m.timeStamp - s.t < 90);
     if (focus?.mode === 'bin') { const b = spot(at('bin')); heat(Math.hypot(p.x - b.x, p.y - b.y) < 64 || Math.hypot(to.x - b.x, to.y - b.y) < 46); }
@@ -93,13 +132,13 @@ function grab(p, e, target, fresh) {
       return wake();
     }
     const out = focus?.mode !== 'bin' && far(p) > R + p.r * 0.3; if (out !== p.out) { p.out = out; been ||= out; refresh(); }
-    if (!focus) { p.want = { x: p.x, y: p.y }; p.x = was.x; p.y = was.y; } else p.want = null;      // it follows, but whoever sticks to it holds it back
+    if (!focus) { p.want = { x: p.x, y: p.y }; p.x = was.x; p.y = was.y; } else p.want = null;      // it follows, a touch behind, so it has some weight
     wake();
   };
   const drop = (u) => {
     if (u.pointerId !== e.pointerId) return; clearTimeout(wait); if (fresh && u.type === 'pointerup') move(u);      // where you let go counts, even if you got there in one jump
     target.removeEventListener('pointermove', move); for (const k of ['pointerup', 'pointercancel']) target.removeEventListener(k, drop);
-    p.held = false; p.want = null; delete p.el.dataset.held; const good = u.type === 'pointerup';
+    p.held = false; p.want = null; delete p.el.dataset.held; if (moved && !fresh) quiet(900); const good = u.type === 'pointerup';
     if (fresh) {
       if (good && !p.out) { p.out = false; name(p); say(`${paid(p)}`); leave(); refresh(); }
       else { leave(); p.out = true; p.quiet = true; p.into = spot(target); p.into.y -= 16; away(p); refresh(); say('Changed your mind? Good.'); }
@@ -119,8 +158,8 @@ function grab(p, e, target, fresh) {
 }
 
 for (const id of line.map(String)) {      // tap someone for middle pay, or lift them in and choose
-  const j = jobs[id], b = make('button', { type: 'button', innerHTML: face(id) + j.short }), tray = at('tray'); b.style.setProperty('--job', css(rgb(j.ink))); b.dataset.job = id; b.ariaLabel = `Add ${j.name}`;
-  let used = false; const orb = () => { const s = spot(b); return { x: s.x, y: s.y - s.h / 2 + 32, r: 28 }; };
+  const j = jobs[id], b = make('button', { type: 'button', textContent: j.short }), tray = at('tray'); b.style.setProperty('--job', css(rgb(j.ink))); b.dataset.job = id; b.ariaLabel = `Add ${j.name}`; actor(id, b, 25);
+  let used = false; const orb = () => { const s = spot(b); return { x: s.x, y: s.y - s.h / 2 + 38, r: 25 }; };
   b.addEventListener('click', () => {
     if (used) { used = false; return; }
     const p = call(id, orb()); if (p) { p.vx = (cx - p.x) * 0.05; p.vy = (cy - p.y) * 0.075; say(`${paid(p)}`); }
@@ -232,55 +271,32 @@ function refresh() {
   at('empty').toggleAttribute('data-on', !here.length); at('open').disabled = !here.length;
 }
 
-// ---- the movement. They are bubbles: they swell past their size and settle, bump each other and give way
+// ---- the movement. They are soft: they swell past their size and settle, bump each other and give way
 const wobble = (p, to) => { p.vr = ((p.vr ?? 0) + (to - p.r) * 0.040) * 0.845; p.r = Math.max(1, p.r + p.vr); };
 function burst(p) {      // what is left of someone in the trash
   for (let i = 0; i < 7; i++) { const a = -Math.PI * (0.08 + 0.84 * i / 6), fast = 2.2 + Math.random() * 2.4; leaving.push({ x: p.x, y: p.y - 26, vx: Math.cos(a) * fast, vy: Math.sin(a) * fast * 1.3, r: 3 + Math.random() * 5, fade: 1, ink: p.ink, drop: true }); }
 }
-// They are sticky. Pull someone away and whoever they touch comes along, a strand stretches between them, and then it snaps
-const links = [];
-const gap = (l) => Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y) - (l.a.r + l.b.r) * 0.86, give = () => R * 0.62;      // gap: how far it is stretched, give: how far it can be
-function part(l, kick = 1) { if (l.cut) return; l.waist = strandOf(l).waist; l.cut = 0.001;      // measured before the cut: after it, the thickness is worked out from this, and one that isn't a number takes everybody off the screen
-  l.a.vr = (l.a.vr ?? 0) + 1.5 * kick; l.b.vr = (l.b.vr ?? 0) - 1.1 * kick; if (kick) navigator.vibrate?.(5); }
-function strandOf(l) {
-  const small = Math.min(l.a.r, l.b.r), t = clamp(gap(l) / give(), 0, 1), end = small * (0.62 - 0.22 * t) * (l.cut ? 1 - l.cut : 1), waist = l.cut ? l.waist - (end + l.waist + 14) * l.cut * 1.6 : small * 0.55 * (1 - t) ** 1.6 + 1.2;
-  return { a: l.a, b: l.b, end, waist, soft: small * 0.3 };
-}
-function stick() {
-  const p = focus ? null : people.find((q) => q.held);
-  if (p) for (const o of people) if (o !== p && !links.some((l) => l.a === p && l.b === o) && Math.hypot(o.x - p.x, o.y - p.y) < (o.r + p.r) * 0.98) links.push({ a: p, b: o, home: { x: o.x, y: o.y }, cut: 0, after: 0 });
-  let px = 0, py = 0;
-  for (let i = links.length; i--;) {
-    const l = links[i], { a, b, home } = l, far = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / far, uy = (b.y - a.y) / far, pull = Math.max(0, gap(l));
-    if (!l.cut && (focus || pull > give() || a.out && !a.held || !people.includes(a) || !people.includes(b))) part(l, focus ? 0 : 1);
-    if (l.cut) { l.cut = Math.min(1, l.cut + 0.05); if (l.after++ < 70) { b.vx += (home.x - b.x) * 0.012; b.vy += (home.y - b.y) * 0.012; } else links.splice(i, 1); continue; }      // and the one left behind swings back
-    if (!pull) { if (!a.held) links.splice(i, 1); else { home.x += (b.x - home.x) * 0.05; home.y += (b.y - home.y) * 0.05; } continue; }
-    b.vx -= ux * pull * 0.0065; b.vy -= uy * pull * 0.0065; b.vx += (home.x - b.x) * 0.012; b.vy += (home.y - b.y) * 0.012;
-    if (a.held) { px += ux * pull * 0.05; py += uy * pull * 0.05; } else { a.vx += ux * pull * 0.012; a.vy += uy * pull * 0.012; }
-  }
-  if (p?.want) { p.x += (p.want.x - p.x) * 0.24 + px; p.y += (p.want.y - p.y) * 0.24 + py; }      // the finger has to work for it
-}
 function step() {
-  stick();
-  const here = seated(), area = here.reduce((all, p) => all + rate(p), 0), k = Math.min(R * 0.0285, Math.sqrt(R * R * 0.60 / Math.max(1, area)));      // the area of a person is their pay, on one scale for everyone
+  const here = seated(), area = here.reduce((all, p) => all + rate(p), 0), k = Math.min(R * 0.0285, Math.sqrt(R * R * 0.48 / Math.max(1, area)));      // the area of a person is their pay, on one scale for everyone
   for (const p of people) {
     wobble(p, Math.max(13, Math.sqrt(rate(p)) * k) * (focus?.p === p && hot ? 0.62 : p.held ? 1.12 : 1));
+    if (p.want) { p.x += (p.want.x - p.x) * 0.36; p.y += (p.want.y - p.y) * 0.36; }
     if (p.held || focus?.p === p) { p.vx = p.vy = 0; continue; }
     p.vx += (cx - p.x) * 0.0016; p.vy += (cy - p.y) * 0.0016; p.vx *= 0.95; p.vy *= 0.95; p.x += p.vx; p.y += p.vy;
   }
   for (let n = 0; n < 3; n++) {
     for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
-      const a = people[i], b = people[j], dx = b.x - a.x || 0.01 * (i + 1), dy = b.y - a.y || 0.01, far = Math.hypot(dx, dy), over = (a.r + b.r) * 0.85 - far; if (over <= 0) continue;
+      const a = people[i], b = people[j], dx = b.x - a.x || 0.01 * (i + 1), dy = b.y - a.y || 0.01, far = Math.hypot(dx, dy), over = (a.r + b.r) * 1.01 - far; if (over <= 0) continue;
       const push = over * 0.28, ma = a.held ? 0 : b.held ? 1 : b.r * b.r / (a.r * a.r + b.r * b.r), mb = b.held ? 0 : 1 - ma, ux = dx / far, uy = dy / far;
       a.x -= ux * push * ma; a.y -= uy * push * ma; b.x += ux * push * mb; b.y += uy * push * mb;
       a.vx -= ux * push * ma * 0.32; a.vy -= uy * push * ma * 0.32; b.vx += ux * push * mb * 0.32; b.vy += uy * push * mb * 0.32;
     }
     for (const p of people) {      // the rim holds whoever has sat down, gently
-      if (p.held) continue; const dx = p.x - cx, dy = p.y - cy, far = Math.hypot(dx, dy), over = far + p.r + 7 - R; if (over > 0) { const by = Math.min(over, over * 0.10 + 0.05) / far; p.x -= dx * by; p.y -= dy * by; }
+      if (p.held) continue; const dx = p.x - cx, dy = p.y - cy, far = Math.hypot(dx, dy), over = far + p.r * 1.06 + 7 - R; if (over > 0) { const by = Math.min(over, over * 0.10 + 0.05) / far; p.x -= dx * by; p.y -= dy * by; }
     }
   }
   lit.on += ((focus?.mode === 'lift' ? 1 : 0) - lit.on) * 0.16;
-  dim += (dimTo - dim) * 0.10; if (Math.abs(dimTo - dim) < 0.004) dim = dimTo; if (!dim && !focus) shown1 = null;
+  dim += (dimTo - dim) * 0.10; if (Math.abs(dimTo - dim) < 0.004) dim = dimTo;
   warm += ((hot ? 1 : 0) - warm) * 0.14;
   for (const p of leaving) {
     if (p.into) { p.x += (p.into.x - p.x) * 0.16; p.y += (p.into.y - p.y) * 0.16; p.r *= 0.92; if (p.r < 4) { p.fade = 0; if (!p.quiet) burst(p); } continue; }
@@ -297,15 +313,15 @@ const hue = (m) => { const i = Math.max(0, Math.min(HEAT.length - 2, HEAT.findIn
 let warm = 0, coax = 0, tug = 0, tugged = 0;      // tug: how far the handle is pulled past its end, tugged: its speed on the way back      // coax: when the handle gives a little pull by itself, once, to show that it moves
 let deepest = '';
 function draw() {
-  const low = at('stage').offsetTop, watched = people.find((p) => p.held);      // everyone looks at whoever is being moved
-  for (const p of [...people, ...leaving]) { if (!p.el) continue; const d = p.r * 2, { style } = p.el; p.el.toggleAttribute('data-out', p.out || p.held && focus?.mode === 'bin'); if (p.quits) style.opacity = p.into ? clamp((p.r - 4) / 12, 0, 1) : p.fade; style.width = style.height = d + 'px'; style.transform = `translate(${p.x - p.r}px, ${p.y - p.r - low}px)`; style.fontSize = clamp(p.r * 0.27, 12, 14) + 'px'; style.setProperty('--face', p.r * (p.r < 32 ? 1.2 : 1.02) + 'px'); p.el.toggleAttribute('data-small', p.r < (jobs[p.job].short.length > 8 ? 37 : 32));
-    const lx = watched ? watched.x - p.x : 0, ly = watched ? watched.y - p.y : 0, l = Math.hypot(lx, ly) || 1; style.setProperty('--lx', lx / l * 2 + 'px'); style.setProperty('--ly', ly / l * 1.6 + 'px'); }
+  const low = at('stage').offsetTop;
+  for (const p of [...people, ...leaving]) { if (!p.el) continue; const d = p.r * 2, { style } = p.el; p.el.toggleAttribute('data-out', p.out || p.held && focus?.mode === 'bin'); if (p.quits) style.opacity = p.into ? clamp((p.r - 4) / 12, 0, 1) : p.fade; style.width = style.height = d + 'px'; style.transform = `translate(${p.x - p.r}px, ${p.y - p.r - low}px)`; }
+  rouse();
   const t = coax ? (performance.now() - coax) / 1500 : 1, now = sweep - (t > 0 && t < 1 ? 5 * Math.sin(t * Math.PI) ** 2 : 0);
   const x = HANDLE / 2 + (now - STEP) / (LONGEST - STEP) * course() + tug, long = course() + HANDLE;
   at('hand').style.translate = x + 'px'; at('fill').style.transform = `scaleX(${x / long})`; at('tip').style.translate = clamp(x, 58, long - 58) + 'px';      // each on its own element, so a drag never restyles the page
   const tone_ = hue(sweep), deep = css(tone_[0]); if (deep !== deepest) { deepest = deep; for (const id of ['cost', 'time']) at(id).style.setProperty('--time', deep); }      // the price is written in a deep shade of the same color
-  paint?.({ width: W, height: H, table: [cx, cy, R], strands: links.filter((l) => l.cut < 1 && (l.cut || gap(l) > 0)).sort((a, b) => gap(a) - gap(b)).map(strandOf), dim, list: lit.on < 0.01 ? 0 : lit.on, hue: tone_, oneOn: Math.min(1, dim * 3), one: shown1 && shown1.fade > 0 ? shown1 : null,
-    people: [...leaving, ...people.filter((p) => !p.held), ...people.filter((p) => p.held)] });
+  paint?.({ width: W, height: H, table: [cx, cy, R], dim, list: lit.on < 0.01 ? 0 : lit.on, hue: tone_,
+    people: [...leaving, ...people] });
 }
 let frame = 0, last = 0, rest = 0;
 function wake() {
@@ -316,7 +332,7 @@ function wake() {
 function tick(now) {
   const n = clamp(Math.round((now - last) / 8.33), 1, 6); last = now;
   const was = people.map((p) => [p.x, p.y, p.r]); for (let i = 0; i < n; i++) step(); draw();
-  const still = !links.some((l) => l.cut) && !(people.some((p) => p.want && Math.hypot(p.want.x - p.x, p.want.y - p.y) > 60)) && !(coax && now - coax < 1600) && !leaving.length && dim === dimTo && !tug && Math.abs(lit.on - (focus?.mode === 'lift' ? 1 : 0)) < 0.01 && Math.abs(warm - (hot ? 1 : 0)) < 0.01 && Math.abs(minutes - sweep) < 0.02 && people.every((p, i) => was[i] && Math.abs(p.x - was[i][0]) + Math.abs(p.y - was[i][1]) + Math.abs(p.r - was[i][2]) < 0.05 * n);
+  const still = !(people.some((p) => p.want && Math.hypot(p.want.x - p.x, p.want.y - p.y) > 0.5)) && !(coax && now - coax < 1600) && !leaving.length && dim === dimTo && !tug && Math.abs(lit.on - (focus?.mode === 'lift' ? 1 : 0)) < 0.01 && Math.abs(warm - (hot ? 1 : 0)) < 0.01 && Math.abs(minutes - sweep) < 0.02 && people.every((p, i) => was[i] && Math.abs(p.x - was[i][0]) + Math.abs(p.y - was[i][1]) + Math.abs(p.r - was[i][2]) < 0.05 * n);
   rest = still ? rest + 1 : 0; frame = rest > 12 ? 0 : requestAnimationFrame(tick);
 }
 
@@ -341,7 +357,7 @@ const voice = () => {      // which of the three notes shows, and where the swit
 };
 const guests = () => {
   const here = seated(), few = here.slice(0, here.length > 7 ? 6 : 7), color = css(hue(minutes)[0]); for (const id of ['sheet', 'scrim']) at(id).style.setProperty('--time', color);
-  at('guests').replaceChildren(...few.map((p) => { const el = make('span', { className: 'guest', innerHTML: face(p.job) }); el.style.setProperty('--job', css(p.ink)); return el; }), ...(here.length > few.length ? [make('span', { className: 'more', textContent: `+${here.length - few.length}` })] : []));
+  at('guests').replaceChildren(...few.map((p) => { const el = make('span', { className: 'guest', }); actor(p.job, el, 20); return el; }), ...(here.length > few.length ? [make('span', { className: 'more', textContent: `+${here.length - few.length}` })] : []));
 };
 const phone_ = !!navigator.share && matchMedia('(pointer: coarse)').matches, COPY = phone_ ? 'Share the note' : 'Copy the note';      // the button says what it does
 const sheet = at('sheet'), write = () => {

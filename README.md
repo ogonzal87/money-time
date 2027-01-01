@@ -18,9 +18,9 @@ Then go to http://localhost:8030. Opening `index.html` as a file won't work, bec
 
 ## What's in it
 
-- `app.js`: the people, how they move and stick together, the price, and the drawer with the note.
-- `paint.js`: the background, the circle and the bubbles, drawn with one WebGL shader.
-- `faces.js`: a face for each job.
+- `app.js`: the people, how they move and where they look, the price, and the drawer with the note.
+- `paint.js`: the background and the circle, drawn with one WebGL shader.
+- `bots.js`: the characters. Each job is an outline that gets blown up like a balloon and lit in 3D, without any library.
 - `pay.js`: the pay numbers.
 - `style.css`, `iphone.css`: the look, and the phone around it on a computer.
 
