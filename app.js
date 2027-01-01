@@ -44,47 +44,51 @@ const name = (p) => { p.el.ariaLabel = `${jobs[p.job].name}, ${levels[p.level]} 
 function raise(p) { hop(p.me); p.vr = (p.vr ?? 0) - 1.6; p.level = (p.level + 1) % levels.length; name(p); say(`${paid(p)}`); refresh(); wake(); }
 const away = (p) => { p.quits = true; p.el.dataset.gone = ''; p.el.tabIndex = -1; p.el.ariaHidden = 'true'; people.splice(people.indexOf(p), 1); leaving.push(p); while (leaving.length > 8) leaving.shift().el?.remove(); };      // out of the meeting, but they keep their face until they are out of sight
 function dismiss(p, into) {
+  if (p.quits) return;      // already on their way out
   const saved = rate(p) * minutes / 60; p.out = true; p.held = false; p.into = into; away(p);
   refresh(); wake();
   say(`${dollars(saved)} saved. ` + pick(['They’ll thank you.', 'They had real work anyway.', 'They won’t miss a thing.', 'Send them the notes.']));
 }
 
 // ---- what they do. They look at whoever is being moved, and when nothing happens they glance around, blink, or hop for no reason
-const toy = toys(), cast = new Set(), OFF = { x: 0, y: 0 }; let alive = 0, lived = 0;
+const toy = toys(), cast = new Set(), OFF = { x: 0, y: 0 }; let alive = 0, lived = 0, nap = 0;
 function actor(job, el, r) {      // r: how large they are, for the ones who never change
-  const me = { job, ink: rgb(jobs[job].ink), r, px: 0, yaw: 0, pitch: 0, roll: 0, open: 1, wide: 1, squash: 0, rise: 0, v: { yaw: 0, pitch: 0, roll: 0, open: 0, wide: 0, squash: 0 }, up: 0, look: OFF, until: 0, shut: 0, fresh: true };
+  const me = { job, ink: rgb(jobs[job].ink), r, px: 0, yaw: 0, pitch: 0, roll: 0, open: 1, lid: 1, wide: 1, squash: 0, rise: 0, late: Math.random() * 0.16 - 0.08, v: { yaw: 0, pitch: 0, roll: 0, open: 0, lid: 0, wide: 0, squash: 0 }, up: 0, look: OFF, until: 0, shut: 0, fresh: true };
   if (toy) { me.canvas = make('canvas', { className: 'toy' }); me.canvas.ariaHidden = 'true'; el.prepend(me.canvas); cast.add(me); rouse(); } else { el.dataset.plain = ''; el.style.setProperty('--job', css(me.ink)); }
   return me;
 }
 const hop = (me, high = 1) => { if (calm.matches || me.rise > 0) return; me.up = 0.030 * high; me.v.squash += 0.03; me.fresh = true; rouse(); };
-const SPRING = { yaw: [0.020, 0.80], pitch: [0.020, 0.80], roll: [0.018, 0.86], open: [0.10, 0.55], wide: [0.04, 0.76], squash: [0.045, 0.86] };      // how hard each one pulls, and how much is left of its speed
+const SPRING = { yaw: [0.020, 0.80], pitch: [0.020, 0.80], roll: [0.018, 0.86], open: [0.10, 0.55], lid: [0.03, 0.70], wide: [0.04, 0.76], squash: [0.045, 0.86] };      // how hard each one pulls, and how much is left of its speed
+// The longer the meeting, the sleepier they get. Up to an hour they cope, then the lids come down, and toward two hours they drop off one by one
+const weary = (me) => me.p && !me.p.held || me.guest ? clamp((sweep - 30) / 90 + me.late * (sweep < LONGEST - 4), 0, 1) : 0, ASLEEP = 0.9;
 function live(now) {
-  const n = clamp(Math.round((now - lived) / 8.33), 1, 6), held = people.find((p) => p.held), todo = []; lived = now; let busy = false;
+  const n = clamp(Math.round((now - lived) / 8.33), 1, 6), held = people.find((p) => p.held), todo = []; lived = now; let busy = false, dozing = false;
   for (const me of cast) {
     if (!me.canvas.isConnected) { cast.delete(me); continue; }
-    const { p } = me, want = { yaw: 0, pitch: 0, roll: 0, open: now < me.shut ? 0 : 1, wide: 1, squash: 0 }, r = p ? p.r : me.r; let look = now < me.until ? me.look : OFF;
+    const { p } = me, tired = weary(me), asleep = tired > ASLEEP, heavy = clamp((tired - 0.38) / 0.45, 0, 1), want = { yaw: 0, pitch: 0, roll: 0, open: asleep || now < me.shut ? 0 : 1, lid: asleep ? 1 : 1 - 0.46 * heavy, wide: 1, squash: 0 }, r = p ? p.r : me.r; let look = now < me.until ? me.look : OFF;
     if (p?.held) { want.wide = 1.16; want.roll = clamp(((me.was ?? p.x) - p.x) / n * 0.09, -0.5, 0.5); want.squash = clamp(Math.abs(p.y - (me.wasY ?? p.y)) / n * 0.03, 0, 0.14); }
-    else if (p && held) { const dx = held.x - p.x, dy = held.y - p.y, far = Math.hypot(dx, dy) || 1; look = { x: dx / far, y: dy / far }; }
+    else if (p && held && !asleep) { const dx = held.x - p.x, dy = held.y - p.y, far = Math.hypot(dx, dy) || 1; look = { x: dx / far, y: dy / far }; }
     if (p) { me.was = p.x; me.wasY = p.y; }
-    want.yaw = -look.x * 0.62; want.pitch = look.y * 0.46;
+    want.yaw = -look.x * 0.62; want.pitch = look.y * 0.46 + 0.30 * heavy; if (asleep) { want.yaw = 0; want.roll = me.late * 3.2; }      // out cold: the head hangs, a little to one side
     let moving = me.fresh;
     if (calm.matches) for (const k in SPRING) { if (k === 'roll' || k === 'squash') want[k] = 0; if (Math.abs(me[k] - want[k]) > 0.01) moving = true; me[k] = want[k]; me.v[k] = 0; }
     else for (let i = 0; i < n; i++) {
       for (const k in SPRING) { const [pull, left] = SPRING[k]; me.v[k] = (me.v[k] + (want[k] - me[k]) * pull) * left; me[k] += me.v[k]; if (Math.abs(me.v[k]) > 0.0004 || Math.abs(want[k] - me[k]) > 0.004) moving = true; }
       if (me.up || me.rise > 0) { me.rise += me.up; me.up -= 0.0021; moving = true; if (me.rise <= 0) { me.rise = 0; me.v.squash -= 0.022; me.up = 0; } }
     }
-    me.squash = clamp(me.squash, -0.3, 0.3); me.fresh = false;
+    const breath = asleep && !calm.matches ? Math.sin(now / 620 + me.late * 30) * 0.022 : 0; if (breath) dozing = true;
+    me.squash = clamp(me.squash - (me.breath ?? 0) + breath, -0.3, 0.3); me.breath = breath; me.fresh = false;
     const px = Math.min(448, Math.ceil(r * 3.24 * Math.min(2, devicePixelRatio || 1) / 32) * 32); if (px !== me.px) { me.px = px; moving = true; }
-    if (moving) todo.push(me); busy ||= moving || now < me.until || now < me.shut;
+    if (moving || breath) todo.push(me); busy ||= moving || now < me.until || now < me.shut;
   }
-  toy.draw(todo); alive = busy || held ? requestAnimationFrame(live) : 0;
+  toy.draw(todo); alive = busy || held ? requestAnimationFrame(live) : 0; if (!alive && dozing) nap = setTimeout(rouse, 40);      // breathing needs no more than a few pictures a second
 }
-function rouse() { if (alive || !toy) return; lived = performance.now(); alive = requestAnimationFrame(live); }
+function rouse() { clearTimeout(nap); if (alive || !toy) return; lived = performance.now(); alive = requestAnimationFrame(live); }
 toy?.restored(() => { for (const me of cast) me.fresh = true; rouse(); });
 (function idle() {      // one at a time, so it stays quiet
   setTimeout(idle, 500 + Math.random() * 1100); if (calm.matches || document.hidden || !cast.size) return;
-  const all = [...cast], seats = all.filter((me) => me.p), me = pick(seats.length && Math.random() < 0.6 ? seats : all), now = performance.now(), luck = Math.random();
-  if (luck < 0.35) me.shut = now + 90; else if (luck < 0.45 && !me.p?.held) hop(me, 0.8); else { const a = Math.random() * 7; me.look = { x: Math.cos(a), y: Math.sin(a) * 0.6 }; me.until = now + 700 + Math.random() * 900; }
+  const all = [...cast], seats = all.filter((me) => me.p), me = pick(seats.length && Math.random() < 0.6 ? seats : all), now = performance.now(), luck = Math.random(), tired = weary(me); if (tired > ASLEEP) return;
+  if (luck < 0.35 + tired * 0.4) me.shut = now + 90 + tired * 420; else if (luck > (sweep <= 20 ? 0.72 : 0.90) && tired < 0.5 && !me.p?.held) hop(me, 0.8); else { const a = Math.random() * 7; me.look = { x: Math.cos(a), y: Math.sin(a) * 0.6 }; me.until = now + 700 + Math.random() * 900; }
   rouse();
 })();
 
@@ -273,6 +277,16 @@ function refresh() {
 
 // ---- the movement. They are soft: they swell past their size and settle, bump each other and give way
 const wobble = (p, to) => { p.vr = ((p.vr ?? 0) + (to - p.r) * 0.040) * 0.845; p.r = Math.max(1, p.r + p.vr); };
+// What they sit on is soft. It dips under everyone, wobbles when someone lands or is pulled off, and sinks under a crowd
+const cushion = { wobble: 0, v: 0, full: 0 }, bump = (p, by = 1) => { cushion.v += 0.0062 * by * clamp(p.r / 42, 0.5, 1.5); };
+function settleIn(here) {
+  for (const p of [...people, ...leaving]) {
+    if (p.drop) continue; const sits = !p.quits && !p.held && !p.out && Math.hypot(p.x - cx, p.y - cy) < R - p.r * 0.5; if (sits !== !!p.sits) { p.sits = sits; bump(p, sits ? 1 : -0.7); if (sits && p.me) p.me.v.squash -= 0.02; }
+    p.press ??= 0; p.vp = ((p.vp ?? 0) + ((sits ? 1 : 0) - p.press) * 0.022) * 0.87; p.press += p.vp;
+  }
+  cushion.v = (cushion.v - cushion.wobble * 0.030) * 0.93; cushion.wobble += cushion.v; if (Math.abs(cushion.v) + Math.abs(cushion.wobble) < 0.0002) cushion.v = cushion.wobble = 0;
+  cushion.full += (Math.min(1, here.reduce((all, p) => all + p.r * p.r, 0) / (R * R * 0.48)) - cushion.full) * 0.04;
+}
 function burst(p) {      // what is left of someone in the trash
   for (let i = 0; i < 7; i++) { const a = -Math.PI * (0.08 + 0.84 * i / 6), fast = 2.2 + Math.random() * 2.4; leaving.push({ x: p.x, y: p.y - 26, vx: Math.cos(a) * fast, vy: Math.sin(a) * fast * 1.3, r: 3 + Math.random() * 5, fade: 1, ink: p.ink, drop: true }); }
 }
@@ -295,6 +309,7 @@ function step() {
       if (p.held) continue; const dx = p.x - cx, dy = p.y - cy, far = Math.hypot(dx, dy), over = far + p.r * 1.06 + 7 - R; if (over > 0) { const by = Math.min(over, over * 0.10 + 0.05) / far; p.x -= dx * by; p.y -= dy * by; }
     }
   }
+  settleIn(here);
   lit.on += ((focus?.mode === 'lift' ? 1 : 0) - lit.on) * 0.16;
   dim += (dimTo - dim) * 0.10; if (Math.abs(dimTo - dim) < 0.004) dim = dimTo;
   warm += ((hot ? 1 : 0) - warm) * 0.14;
@@ -320,7 +335,7 @@ function draw() {
   const x = HANDLE / 2 + (now - STEP) / (LONGEST - STEP) * course() + tug, long = course() + HANDLE;
   at('hand').style.translate = x + 'px'; at('fill').style.transform = `scaleX(${x / long})`; at('tip').style.translate = clamp(x, 58, long - 58) + 'px';      // each on its own element, so a drag never restyles the page
   const tone_ = hue(sweep), deep = css(tone_[0]); if (deep !== deepest) { deepest = deep; for (const id of ['cost', 'time']) at(id).style.setProperty('--time', deep); }      // the price is written in a deep shade of the same color
-  paint?.({ width: W, height: H, table: [cx, cy, R], dim, list: lit.on < 0.01 ? 0 : lit.on, hue: tone_,
+  paint?.({ width: W, height: H, table: [cx, cy, R], dim, give: [cushion.wobble, cushion.full], list: lit.on < 0.01 ? 0 : lit.on, hue: tone_,
     people: [...leaving, ...people] });
 }
 let frame = 0, last = 0, rest = 0;
@@ -332,7 +347,7 @@ function wake() {
 function tick(now) {
   const n = clamp(Math.round((now - last) / 8.33), 1, 6); last = now;
   const was = people.map((p) => [p.x, p.y, p.r]); for (let i = 0; i < n; i++) step(); draw();
-  const still = !(people.some((p) => p.want && Math.hypot(p.want.x - p.x, p.want.y - p.y) > 0.5)) && !(coax && now - coax < 1600) && !leaving.length && dim === dimTo && !tug && Math.abs(lit.on - (focus?.mode === 'lift' ? 1 : 0)) < 0.01 && Math.abs(warm - (hot ? 1 : 0)) < 0.01 && Math.abs(minutes - sweep) < 0.02 && people.every((p, i) => was[i] && Math.abs(p.x - was[i][0]) + Math.abs(p.y - was[i][1]) + Math.abs(p.r - was[i][2]) < 0.05 * n);
+  const still = !(people.some((p) => p.want && Math.hypot(p.want.x - p.x, p.want.y - p.y) > 0.5)) && !(coax && now - coax < 1600) && !leaving.length && !cushion.v && people.every((p) => Math.abs(p.vp ?? 0) < 0.002) && dim === dimTo && !tug && Math.abs(lit.on - (focus?.mode === 'lift' ? 1 : 0)) < 0.01 && Math.abs(warm - (hot ? 1 : 0)) < 0.01 && Math.abs(minutes - sweep) < 0.02 && people.every((p, i) => was[i] && Math.abs(p.x - was[i][0]) + Math.abs(p.y - was[i][1]) + Math.abs(p.r - was[i][2]) < 0.05 * n);
   rest = still ? rest + 1 : 0; frame = rest > 12 ? 0 : requestAnimationFrame(tick);
 }
 
@@ -357,7 +372,7 @@ const voice = () => {      // which of the three notes shows, and where the swit
 };
 const guests = () => {
   const here = seated(), few = here.slice(0, here.length > 7 ? 6 : 7), color = css(hue(minutes)[0]); for (const id of ['sheet', 'scrim']) at(id).style.setProperty('--time', color);
-  at('guests').replaceChildren(...few.map((p) => { const el = make('span', { className: 'guest', }); actor(p.job, el, 20); return el; }), ...(here.length > few.length ? [make('span', { className: 'more', textContent: `+${here.length - few.length}` })] : []));
+  at('guests').replaceChildren(...few.map((p) => { const el = make('span', { className: 'guest', }); actor(p.job, el, 20).guest = true; return el; }), ...(here.length > few.length ? [make('span', { className: 'more', textContent: `+${here.length - few.length}` })] : []));
 };
 const phone_ = !!navigator.share && matchMedia('(pointer: coarse)').matches, COPY = phone_ ? 'Share the note' : 'Copy the note';      // the button says what it does
 const sheet = at('sheet'), write = () => {

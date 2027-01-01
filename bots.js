@@ -42,7 +42,7 @@ function inflate({ at }) {
 
 const FRAG = `#version 300 es
 precision highp float;
-in vec2 p; out vec4 color; uniform sampler2D skin; uniform mat3 turn; uniform vec3 ink; uniform vec4 eyes; uniform vec3 mood; uniform float px;
+in vec2 p; out vec4 color; uniform sampler2D skin; uniform mat3 turn; uniform vec3 ink; uniform vec4 eyes; uniform vec3 mood; uniform float lid, px;
 const float REACH = ${WIDE_.toFixed(2)}, THICK = 0.50;
 vec3 look(vec2 q) { return texture(skin, q / REACH * 0.5 + 0.5).xyz * THICK; }
 float body(vec3 q) { return look(q.xy).x - q.z * q.z; }
@@ -63,10 +63,12 @@ void main() {
   vec3 c = mix(deep, ink, smoothstep(-0.55, 0.55, lit)); c = mix(c, pale, 0.42 * smoothstep(0.45, 1.0, lit));
   c = mix(c, vec3(1.0), 0.28 * pow(shine, 14.0)); c = mix(c, vec3(1.0), 0.62 * smoothstep(0.955, 0.992, shine));
   c = mix(c, mix(ink, vec3(1.0), 0.35), 0.55 * pow(edge, 2.6) * smoothstep(0.35, -0.9, n.y)); c = mix(c, pale, 0.40 * pow(edge, 3.0) * smoothstep(-0.2, 0.9, n.y));
-  if (q.z > 0.0) {      // mood: how open, how wide, how much they lean in
+  if (q.z > 0.0) {      // mood: how open, how wide, how much they lean in. lid: how far the upper lid is up. Closed, they are two little curves
     vec2 e = vec2(abs(q.x) - eyes.x, q.y - eyes.y); e.x += e.y * mood.z; vec2 size = eyes.zw * vec2(mood.y, max(0.10, mood.x) * mood.y); float far = (length(e / size) - 1.0) * min(size.x, size.y);
+    far = max(far, e.y - size.y * (2.0 * lid - 1.0) + e.x * e.x * 2.2);
+    float w = eyes.z * 1.15, x = clamp(e.x, -w, w), bow = 0.50 / w; float line_ = length(vec2(e.x - x, (e.y + eyes.w * 0.25 - bow * x * x) / sqrt(1.0 + 4.0 * bow * bow * x * x))) - eyes.z * 0.25; far = mix(far, line_, smoothstep(0.30, 0.08, mood.x));
     vec3 dark = ink * ink * 0.10 + 0.012; c = mix(c, dark, smoothstep(px, -px, far));
-    vec2 w = (q.xy - vec2(sign(q.x) * eyes.x - size.x * 0.25, eyes.y + size.y * 0.42)) / (size.x * 0.34); c = mix(c, vec3(1.0), 0.85 * smoothstep(1.3, 0.7, length(w)) * smoothstep(0.4, 0.8, mood.x));
+    vec2 g2 = (q.xy - vec2(sign(q.x) * eyes.x - size.x * 0.25, eyes.y + size.y * 0.42)) / (size.x * 0.34); c = mix(c, vec3(1.0), 0.85 * smoothstep(1.3, 0.7, length(g2)) * smoothstep(0.4, 0.8, mood.x) * smoothstep(0.80, 0.95, lid));
   }
   color = vec4(clamp(c, 0.0, 1.0) * cover, cover);
 }`;
@@ -82,7 +84,7 @@ export function toys() {
     }
     gl.linkProgram(program); gl.useProgram(program); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['turn', 'ink', 'eyes', 'mood', 'px', 'squash', 'rise']) set[name] = gl.getUniformLocation(program, name);
+    for (const name of ['turn', 'ink', 'eyes', 'mood', 'lid', 'px', 'squash', 'rise']) set[name] = gl.getUniformLocation(program, name);
     for (const job in SHAPES) {
       baked[job] ??= inflate(SHAPES[job]); gl.bindTexture(gl.TEXTURE_2D, skins[job] = gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, N, 0, gl.RGBA, gl.FLOAT, baked[job].data);
       for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
@@ -99,7 +101,7 @@ export function toys() {
       const { eyes } = SHAPES[b.job], s = baked[b.job].s, cy = cos(b.yaw), sy = sin(b.yaw), cp = cos(b.pitch), sp = sin(b.pitch), cr = cos(b.roll), sr = sin(b.roll);
       gl.viewport(i % across * cell, (i / across | 0) * cell, b.px, b.px); gl.bindTexture(gl.TEXTURE_2D, skins[b.job]);
       gl.uniformMatrix3fv(set.turn, false, [cy * cr + sy * sp * sr, -cp * sr, -sy * cr + cy * sp * sr, cy * sr - sy * sp * cr, cp * cr, -sy * sr - cy * sp * cr, sy * cp, sp, cy * cp]);      // from the page into them: roll, then pitch, then yaw
-      gl.uniform3fv(set.ink, b.ink); gl.uniform4f(set.eyes, ...eyes.map((v) => v * s)); gl.uniform3f(set.mood, b.open, b.wide, 0.10); gl.uniform1f(set.px, 2 * WIDE_ / b.px); gl.uniform2f(set.squash, 1 - b.squash * 0.6, 1 + b.squash); gl.uniform1f(set.rise, b.rise);
+      gl.uniform3fv(set.ink, b.ink); gl.uniform4f(set.eyes, ...eyes.map((v) => v * s)); gl.uniform3f(set.mood, b.open, b.wide, 0.10); gl.uniform1f(set.lid, b.lid); gl.uniform1f(set.px, 2 * WIDE_ / b.px); gl.uniform2f(set.squash, 1 - b.squash * 0.6, 1 + b.squash); gl.uniform1f(set.rise, b.rise);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     });
     list.forEach((b, i) => {

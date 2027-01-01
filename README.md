@@ -4,7 +4,7 @@ Find out what a meeting costs. Drag people into the room, set how long it takes,
 
 **[Try it](https://portfolio-2027-coral.vercel.app/demos/meeting-room/index.html)**, on a phone if you have one near.
 
-![Dragging the time to two hours, adding a well paid engineer, and taking them out again](./example.gif)
+![Dragging the time to two hours until everyone falls asleep, adding a well paid engineer, and taking them out again](./example.gif)
 
 ## Run it
 
@@ -18,8 +18,8 @@ Then go to http://localhost:8030. Opening `index.html` as a file won't work, bec
 
 ## What's in it
 
-- `app.js`: the people, how they move and where they look, the price, and the drawer with the note.
-- `paint.js`: the background and the circle, drawn with one WebGL shader.
+- `app.js`: the people, how they move, where they look and when they fall asleep, the price, and the drawer with the note.
+- `paint.js`: the background and the cushion everyone sits on, drawn with one WebGL shader.
 - `bots.js`: the characters. Each job is an outline that gets blown up like a balloon and lit in 3D, without any library.
 - `pay.js`: the pay numbers.
 - `style.css`, `iphone.css`: the look, and the phone around it on a computer.
